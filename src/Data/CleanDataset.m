@@ -49,7 +49,7 @@ function [forward_curve, volatility_surfaces, discount_factors] = CleanDataset(d
     r(1) = r(2);
     discount_factors = struct('t0', t0, 'T', T_d, 'df', df, 'zero_rates', r);
 
-    %% 3. Volatility Surfaces
+   %% 3. Volatility Surfaces
     sheets = {'2026 surface', '2028 surface'};
     years  = [2026, 2028];
     for s = 1:2
@@ -58,9 +58,23 @@ function [forward_curve, volatility_surfaces, discount_factors] = CleanDataset(d
         vols = M(2:end, 2:end);
         if mean(vols(:), 'omitnan') > 3, vols = vols / 100; end
 
+        T1_s   = days(datetime(years(s), 1, 1) - t0) / 365;
+        T2_s   = days(datetime(years(s)+1, 1, 1) - t0) / 365;
+        tenors = M(2:end, 1);
+
+        % Match corresponding annual forward price via T1
+        idx_ann = find(abs(forward_curve.annual.T1 - T1_s) < 1e-6, 1);
+        if isempty(idx_ann)
+            error('CleanDataset:MissingForward', 'No annual forward found for year %d.', years(s));
+        end
+        F_mkt = forward_curve.annual.price(idx_ann);
+
+        % Compute discount factors at each option tenor (n_tenors x 1)
+        df_s = arrayfun(@(T) GetDiscountFactor(discount_factors, 0, T), tenors);
+
         volatility_surfaces(s) = struct('name', string(sheets{s}), 'year', years(s), ...
-            'T1', days(datetime(years(s), 1, 1) - t0) / 365, ...
-            'T2', days(datetime(years(s)+1, 1, 1) - t0) / 365, ...
-            'tenors', M(2:end, 1), 'strikes', M(1, 2:end), 'vols', vols);
+            'T1', T1_s, 'T2', T2_s, ...
+            'tenors', tenors, 'strikes', M(1, 2:end), 'vols', vols, ...
+            'df', df_s, 'F_mkt', F_mkt);
     end
 end

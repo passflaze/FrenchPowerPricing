@@ -45,5 +45,6 @@ function [prices] = SwapPricing(t0, T_exp, T1, T2, params)
 
     % Total analytical swap price
     prices = seasonal_part + sum(ou_factors, 2);
+    prices = prices(:);
 
 end
